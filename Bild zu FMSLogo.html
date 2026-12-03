@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bild zu FMSLogo</title>
+<style>
+:root{--bg:#f5f7f3;--fg:#1c2520;--mut:#5b6a61;--card:#fff;--line:#d3dbd4;--acc:#1f7a4d;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111815;--fg:#e5ece7;--mut:#9aa9a0;--card:#192220;--line:#2c3832;--acc:#5fcf94;--on:#0a1a11}}
+:root[data-theme="dark"]{--bg:#111815;--fg:#e5ece7;--mut:#9aa9a0;--card:#192220;--line:#2c3832;--acc:#5fcf94;--on:#0a1a11}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 ui-rounded,"Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.7rem;line-height:1.15;margin:0 0 .4rem}
+p{margin:0 0 1rem}.mut{color:var(--mut);font-size:.92rem}
+[hidden]{display:none!important}
+.btn,button{display:inline-block;background:var(--acc);color:var(--on);border:0;border-radius:10px;padding:.65rem 1.1rem;font:inherit;font-weight:600;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:1rem 0}
+.ctl label{display:grid;grid-template-columns:8.5rem 1fr 2.5rem;align-items:center;gap:.6rem;margin:.3rem 0}
+.ctl output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.chk{display:flex!important;gap:.5rem;align-items:center}
+#cv{display:block;width:100%;max-width:640px;height:auto;image-rendering:pixelated;border:1px solid var(--line);background:#fff;margin:0 auto}
+#pal{display:flex;flex-wrap:wrap;gap:6px;margin:.7rem 0 .2rem}
+#pal i{width:1.4rem;height:1.4rem;border-radius:4px;border:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600}
+#cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.6rem;margin-top:.8rem}
+#cmds label{display:grid;gap:.15rem;font-size:.9rem;color:var(--mut)}
+input[type=text],textarea{width:100%;font:.9rem ui-monospace,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:.45rem .6rem}
+select{width:100%;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:.4rem .5rem}
+textarea{height:14rem;resize:vertical;margin-bottom:.7rem}
+#empty{text-align:center;color:var(--mut);padding:2rem 1rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Bild zu FMSLogo</h1>
+<p class="mut">Lade ein Bild hoch. Daraus entstehen farbige Linien als deutscher FMSLogo-Code, mit Vorschau.</p>
+<label class="btn" for="file">Bild auswählen</label>
+<input id="file" type="file" accept="image/*" hidden>
+
+<div class="card ctl">
+<label><span>Breite (Zellen)</span><input id="w" type="range" min="20" max="200" value="80"><output id="ow"></output></label>
+<label><span>Farben</span><input id="k" type="range" min="2" max="16" value="6"><output id="ok"></output></label>
+<label><span>Zellgröße</span><input id="s" type="range" min="1" max="4" value="2"><output id="os"></output></label>
+<label><span>Stiftfarbe als</span><select id="cm"><option value="num">Farbnummer 0–15</option><option value="rgb">Volle Farben [r g b]</option></select><span></span></label>
+<label class="chk"><input id="bg" type="checkbox"> Häufigste Farbe nicht zeichnen (spart Linien, Hintergrund bleibt weiß)</label>
+</div>
+
+<div id="empty" class="card">Wähle ein Bild aus. Die Vorschau erscheint hier.</div>
+
+<div id="out" hidden>
+<div class="card">
+<canvas id="cv"></canvas>
+<div id="pal"></div>
+<div id="info" class="mut"></div>
+</div>
+
+<div class="card">
+<details>
+<summary>Befehlswörter in deinem FMSLogo</summary>
+<p class="mut" style="margin-top:.6rem">Der Code nutzt nur diese Befehle: stifthoch, stiftab, stiftfarbe und aufxy. Schreibt dein FMSLogo ein Wort anders, ändere es hier, dann passt sich der Code sofort an.</p>
+<div id="cmds"></div>
+</details>
+</div>
+
+<textarea id="code" readonly spellcheck="false"></textarea>
+<button id="copy">Code kopieren</button>
+<p class="mut" style="margin-top:1rem">Starten: Code kopieren, als Textdatei mit der Endung .lgo speichern und in FMSLogo über das Menü Datei laden. Die Vorschau ist eine Näherung, Ränder können in FMSLogo um ein Pixel abweichen.</p>
+</div>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const D={hoch:'stifthoch',ab:'stiftab',xy:'aufxy',farbe:'stiftfarbe',clear:''};
+const LB={hoch:'Stift hoch',ab:'Stift ab',xy:'Position (x y)',farbe:'Stiftfarbe',clear:'Vorher löschen (z. B. bild)'};
+const PAL=[[0,0,0],[0,0,255],[0,255,0],[0,255,255],[255,0,0],[255,0,255],[255,255,0],[255,255,255],[155,96,59],[197,136,18],[100,162,64],[120,187,187],[255,149,119],[144,113,208],[255,163,0],[183,183,183]];
+$('cmds').innerHTML=Object.keys(D).map(k=>`<label><span>${LB[k]}</span><input type="text" id="c_${k}" value="${D[k]}" spellcheck="false" autocapitalize="off" autocomplete="off"></label>`).join('');
+Object.keys(D).forEach(k=>$('c_'+k).addEventListener('input',gen));
+
+let img=null,R=null,t;
+function load(f){
+  if(!f||!f.type.startsWith('image/'))return;
+  const i=new Image();
+  i.onload=()=>{img=i;$('empty').hidden=true;$('out').hidden=false;run()};
+  i.onerror=()=>{$('empty').hidden=false;$('empty').textContent='Dieses Bild lässt sich nicht lesen. Versuche JPG, PNG oder GIF.'};
+  i.src=URL.createObjectURL(f);
+}
+function run(){
+  if(!img)return;
+  const W=+$('w').value,K=+$('k').value,S=+$('s').value,H=Math.max(1,Math.round(img.naturalHeight/img.naturalWidth*W));
+  const cn=document.createElement('canvas');cn.width=W;cn.height=H;
+  const cx=cn.getContext('2d',{willReadFrequently:true});
+  cx.fillStyle='#fff';cx.fillRect(0,0,W,H);cx.drawImage(img,0,0,W,H);
+  const d=cx.getImageData(0,0,W,H).data,n=W*H,lum=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
+  const o=[...Array(n).keys()].sort((a,b)=>lum(a)-lum(b));
+  let C=[...Array(K)].map((_,j)=>{const i=o[Math.floor((j+.5)*n/K)];return[d[i*4],d[i*4+1],d[i*4+2]]});
+  const lab=new Uint8Array(n);
+  for(let it=0;it<8;it++){
+    const s=C.map(()=>[0,0,0,0]);
+    for(let i=0;i<n;i++){
+      let b=0,bd=1e9;
+      for(let j=0;j<K;j++){const e=d[i*4]-C[j][0],f=d[i*4+1]-C[j][1],g=d[i*4+2]-C[j][2],q=e*e+f*f+g*g;if(q<bd){bd=q;b=j}}
+      lab[i]=b;const a=s[b];a[0]+=d[i*4];a[1]+=d[i*4+1];a[2]+=d[i*4+2];a[3]++;
+    }
+    C=C.map((p,j)=>s[j][3]?[0,1,2].map(m=>Math.round(s[j][m]/s[j][3])):p);
+  }
+  const num=$('cm').value==='num';
+  const NU=C.map(p=>{let b=0,bd=1e9;PAL.forEach((q,i)=>{const e=p[0]-q[0],f=p[1]-q[1],g=p[2]-q[2],z=e*e+f*f+g*g;if(z<bd){bd=z;b=i}});return b});
+  if(num)C=NU.map(i=>PAL[i]);
+  const cnt=new Array(K).fill(0);lab.forEach(l=>cnt[l]++);
+  const skip=$('bg').checked?cnt.indexOf(Math.max(...cnt)):-1,runs=[];
+  for(let r=0;r<H;r++)for(let a=0;a<W;){
+    const l=lab[r*W+a];let b=a;
+    while(b+1<W&&lab[r*W+b+1]===l)b++;
+    if(l!==skip)runs.push([l,r,a,b]);
+    a=b+1;
+  }
+  R={W,H,S,C,runs,skip,NU,num};
+  draw();gen();
+}
+function draw(){
+  const{W,H,S,C,runs,skip}=R,cv=$('cv');
+  cv.width=W*S;cv.height=H*S;
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W*S,H*S);
+  runs.forEach(([l,r,a,b])=>{x.fillStyle=`rgb(${C[l]})`;x.fillRect(a*S,r*S,(b-a+1)*S,S)});
+  $('pal').innerHTML=[...new Set(runs.map(q=>C[q[0]].join()))].map(s=>`<i style="background:rgb(${s})" title="rgb(${s})"></i>`).join('');
+  $('info').textContent=`${runs.length*S} Linien, ${new Set(runs.map(q=>C[q[0]].join())).size} Farben, ${W*S}×${H*S} Logo-Pixel${runs.length*S>8000?'. Das sind viele Linien, FMSLogo braucht dann länger.':''}`;
+}
+function gen(){
+  if(!R)return;
+  const v=k=>$('c_'+k).value.trim(),{W,H,S,C,runs,NU,num}=R,ox=Math.floor(W*S/2),oy=Math.floor(H*S/2),G=new Map(),out=[];
+  if(v('clear'))out.push(v('clear'));
+  runs.forEach(q=>{const k=num?String(NU[q[0]]):`[${C[q[0]].join(' ')}]`;if(!G.has(k))G.set(k,[]);G.get(k).push(q)});
+  G.forEach((rs,k)=>{
+    out.push(`${v('farbe')} ${k}`);
+    rs.forEach(([,r,a,b])=>{
+      for(let i=0;i<S;i++){const y=oy-r*S-i;out.push(`${v('hoch')} ${v('xy')} ${a*S-ox} ${y} ${v('ab')} ${v('xy')} ${(b+1)*S-ox} ${y}`)}
+    });
+  });
+  $('code').value=out.join('\n');
+}
+const deb=()=>{clearTimeout(t);t=setTimeout(run,120)};
+['w','k','s'].forEach(i=>{const u=()=>$('o'+i).textContent=$(i).value;u();$(i).addEventListener('input',()=>{u();deb()})});
+['bg','cm'].forEach(i=>$(i).addEventListener('change',deb));
+$('file').addEventListener('change',e=>load(e.target.files[0]));
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+$('copy').addEventListener('click',async()=>{
+  const a=$('code');
+  try{await navigator.clipboard.writeText(a.value)}catch(e){try{a.select();document.execCommand('copy')}catch(_){}}
+  $('copy').textContent='Kopiert';setTimeout(()=>$('copy').textContent='Code kopieren',1500);
+});
+</script>
+</body>
+</html>
